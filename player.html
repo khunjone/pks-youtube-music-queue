@@ -2,8 +2,7 @@
 <html lang="th">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#10081f">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>เสียงตามสาย...โป่งก้อนเส้า | เครื่องเล่นหลัก</title>
   <style>
@@ -38,7 +37,6 @@
   <link rel="stylesheet" href="assets/spotify-inspired.css">
   <link rel="stylesheet" href="assets/easy-request-ui.css">
   <link rel="stylesheet" href="assets/tipmydj-purple.css?v=20261104">
-  <link rel="stylesheet" href="assets/mobile-ux.css?v=20261112">
 </head>
 <body>
     <header class="site-header">
@@ -55,8 +53,11 @@
     <section class="panel" id="connect-panel">
       <p class="eyebrow">ตั้งค่าเครื่องเล่นประจำห้อง</p>
       <h2>เชื่อมต่อลำโพงของห้องนี้</h2>
-      <p class="muted">เปิดหน้านี้บนคอมพิวเตอร์ที่ต่อกับลำโพง กรอกรหัส Player แล้วปล่อยให้หน้านี้เปิดค้างไว้</p>
-      <label for="player-code">รหัสควบคุม Player</label>
+      <p class="muted">เปิดหน้านี้บนคอมพิวเตอร์ที่ต่อกับลำโพงและปล่อยให้หน้านี้เปิดค้างไว้ ผู้ดูแล ADMIN สามารถเชื่อมต่อด้วยบัญชีผู้ดูแลได้โดยไม่ต้องใช้รหัส Player</p>
+      <button id="admin-connect-btn" class="secondary" type="button">เข้าใช้งานด้วยบัญชี ADMIN</button>
+      <p class="muted">ปุ่มนี้อนุญาตเฉพาะบัญชีที่มี role = ADMIN และ active ใน admin_profiles เท่านั้น</p>
+      <div class="admin-code-divider" style="border-top:1px solid #344b66;margin:16px 0"></div>
+      <label for="player-code">หรือใช้รหัสควบคุม Player สำหรับเครื่องเล่นประจำห้อง</label>
       <input id="player-code" type="password" autocomplete="current-password" placeholder="กรอกรหัสที่ผู้ดูแลกำหนด">
       <button id="connect-btn" class="player-connect-button">เริ่มเชื่อมต่อ Player <span aria-hidden="true">→</span></button>
       <p id="connect-status" class="status" role="status"></p>
@@ -93,7 +94,7 @@
 
     <section class="panel">
       <strong>สถานะห้องเพลง</strong>
-      <p class="muted">Player ใช้ Lease ครั้งละ 60 วินาทีและต่ออายุทุก 15 วินาที ผู้ดูแลสามารถสั่งเล่น พัก ข้ามเพลง ปรับเสียง และตั้งค่า AI DJ จากหน้า Admin ได้</p>
+      <p class="muted">Player ใช้ Lease ครั้งละ 60 วินาทีและต่ออายุทุก 15 วินาที บัญชี ADMIN สามารถเชื่อมต่อหน้านี้โดยตรง และสั่งเล่น พัก ข้ามเพลง ปรับเสียง และตั้งค่า AI DJ จากหน้า Admin ได้</p>
       <p class="muted">Player จะเริ่มเล่นอัตโนมัติ 11:40 น. และหยุด 12:25 น. ตามเวลาไทย</p>
       <p id="public-status" class="status">กำลังอ่านสถานะ…</p>
     </section>
@@ -117,6 +118,8 @@
     };
 
     const deviceId = getDeviceId();
+    // Reuses the signed-in Supabase Auth session created by admin.html on this origin.
+    const authClient = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
     $("room-label").textContent = `ห้อง: ${ROOM_SLUG}`;
     let leaseToken = "";
     let player = null;
@@ -268,6 +271,24 @@
       return result;
     }
 
+    async function adminApi(action, data = {}) {
+      const { data: { session }, error } = await authClient.auth.getSession();
+      if (error) throw error;
+      if (!session?.access_token) throw new Error("ไม่พบการเข้าสู่ระบบ ADMIN กรุณาเปิด Player ผ่านหน้า Admin แล้วเข้าสู่ระบบก่อน");
+      const response = await fetch(`${SUPABASE_URL}/functions/v1/music-api`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": SUPABASE_PUBLISHABLE_KEY,
+          "Authorization": `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ action, room_slug: ROOM_SLUG, ...data }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || `HTTP ${response.status}`);
+      return result;
+    }
+
     function loadYouTubeAPI() {
       return new Promise((resolve, reject) => {
         if (window.YT && window.YT.Player) return resolve();
@@ -369,6 +390,22 @@
         startTimers();
         enforcePlaybackSchedule();
         maybeAutoStart();
+    }
+
+    async function connectPlayerAsAdmin() {
+      const button = $("admin-connect-btn");
+      button.disabled = true;
+      $("connect-status").textContent = "กำลังตรวจสอบบัญชีและสิทธิ์ ADMIN…";
+      try {
+        const result = await adminApi("adminPlayerAcquire", { device_id: deviceId });
+        await activatePlayerSession(result.lease_token);
+        showStatus("เชื่อมต่อ Player ด้วยสิทธิ์ ADMIN แล้ว");
+        setConnection("เชื่อมต่อแล้ว • ADMIN");
+      } catch (error) {
+        $("connect-status").textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
     }
 
     async function connectPlayer() {
@@ -793,6 +830,7 @@
         });
     }
 
+    $("admin-connect-btn").addEventListener("click", connectPlayerAsAdmin);
     $("connect-btn").addEventListener("click", connectPlayer);
     $("play-btn").addEventListener("click", () => {
       if (isScheduleBlockedLocal()) { enforcePlaybackSchedule(); return; }

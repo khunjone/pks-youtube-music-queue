@@ -267,7 +267,7 @@
       $("logout-btn").classList.remove("hidden");
       $("refresh-btn").classList.remove("hidden");
       $("role-label").textContent = role === "ADMIN" ? "สิทธิ์ ADMIN" : "สิทธิ์ MODERATOR";
-      for (const id of ["settings-panel", "sessions-panel", "logs-panel", "room-playlist-panel", "appearance-panel", "global-schedule-panel", "rooms-panel"]) {
+      for (const id of ["settings-panel", "sessions-panel", "logs-panel", "room-playlist-panel", "appearance-panel", "global-schedule-panel", "rooms-panel", "player-control-panel"]) {
         $(id).classList.toggle("hidden", role !== "ADMIN");
       }
     }
