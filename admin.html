@@ -109,24 +109,6 @@
         </div>
       </section>
 
-      <section class="panel" id="rooms-panel">
-        <div class="section-head"><div><h2 style="margin-bottom:4px">ห้องเพลงหลัก</h2><p class="muted" style="margin:0">ระบบใช้ห้องเพลงเดียวสำหรับทุกคน</p></div><span class="tag" id="current-room-label">ห้อง: one</span></div>
-        <div class="two" style="margin-top:14px">
-          <div>
-            <label class="field">เลือกห้องที่ต้องการจัดการ<select id="active-room-select" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid #ccd6e3;border-radius:8px;background:#fff;font:inherit;color:#182437"></select></label>
-            <button type="button" class="secondary" id="open-room-btn">เปิดหน้าจัดการห้องนี้</button>
-          </div>
-          <form id="room-create-form">
-            <label class="field">ชื่อห้องเพลง<input id="new-room-name" type="text" maxlength="80" required placeholder="เช่น ห้องเพลงงานกีฬาสี"></label>
-            <label class="field">Room Slug (อังกฤษ ตัวเลข และ -)<input id="new-room-slug" type="text" maxlength="40" pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" required placeholder="เช่น sports-day"></label>
-            <button id="create-room-btn" type="submit">สร้างห้องเพลง</button>
-            <p class="muted">Room Slug ใช้ใน URL และควรไม่ซ้ำกัน สร้างได้สูงสุด 50 ห้อง</p>
-          </form>
-        </div>
-        <h3 style="font-size:15px;margin:18px 0 8px">รายการห้องเพลง</h3>
-        <div id="rooms-list" class="list"><div class="empty">กำลังโหลดรายการห้อง…</div></div>
-      </section>
-
       <section class="panel">
         <h2>ตั้งค่ารหัสผ่านผู้ดูแล</h2>
         <form id="password-form" class="two">
@@ -267,19 +249,12 @@
       $("logout-btn").classList.remove("hidden");
       $("refresh-btn").classList.remove("hidden");
       $("role-label").textContent = role === "ADMIN" ? "สิทธิ์ ADMIN" : "สิทธิ์ MODERATOR";
-      for (const id of ["settings-panel", "sessions-panel", "logs-panel", "room-playlist-panel", "appearance-panel", "global-schedule-panel", "rooms-panel", "player-control-panel"]) {
+      for (const id of ["settings-panel", "sessions-panel", "logs-panel", "room-playlist-panel", "appearance-panel", "global-schedule-panel", "player-control-panel"]) {
         $(id).classList.toggle("hidden", role !== "ADMIN");
       }
     }
 
     function pageUrl(file) { return `./${file}`; }
-
-    async function loadRooms() {
-      // Single-room edition: retain the legacy primary room only.
-      const result = await api("adminListRooms");
-      const room = (result.rooms || []).find((item) => item.slug === "one");
-      if (room) $("current-room-label").textContent = `ห้องเพลง: ${room.name}`;
-    }
 
     async function loadAll() {
       say("กำลังโหลดข้อมูลผู้ดูแล…");
@@ -288,7 +263,6 @@
           api("adminOverview"), api("adminGetQueue"), api("adminGetHistory"),
         ]);
         showAdmin(overview.role);
-        await loadRooms();
         const s = overview.stats;
         $("stat-waiting").textContent = s.waiting;
         $("stat-playing").textContent = s.playing;
